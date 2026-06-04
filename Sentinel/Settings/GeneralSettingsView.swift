@@ -203,9 +203,18 @@ func loadIdentities() -> [String] {
     task.arguments = ["find-identity", "-p", "codesigning", "-v"]
 
     let pipe = Pipe()
+    let errorPipe = Pipe()
     task.standardOutput = pipe
+    task.standardError = errorPipe
     task.launch()
     task.waitUntilExit()
+
+    if task.terminationStatus != 0 {
+        let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
+        let errorMessage = String(data: errorData, encoding: .utf8) ?? "Unknown error"
+        printOS("loadIdentities failed (exit \(task.terminationStatus)): \(errorMessage)")
+        return ["None"]
+    }
 
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     if let output = String(data: data, encoding: .utf8) {

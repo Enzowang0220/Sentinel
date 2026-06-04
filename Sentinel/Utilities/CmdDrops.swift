@@ -37,7 +37,7 @@ func CmdRunDrop(cmd: String, path: String, type: cmdType, sudo: Bool = false, ap
                     }
                     return
                 }
-                out = TerminalOutput(standardOutput: output, standardError: "")
+                out = TerminalOutput(standardOutput: output, standardError: "", exitCode: success ? 0 : 1)
             } else {
                 out = runShCommand(fullCMD)
             }
@@ -161,7 +161,9 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
     if !zipResult.standardError.isEmpty {
         updateOnMain {
             appState.status = "Notarization zipping failed, check Debug console for more info (CMD+D)"
+            appState.isLoading = false
         }
+        return
     }
 
     // Step 2: Submit to notarytool
@@ -202,11 +204,6 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
     let stapleResult = runShCommand(stapleCmd)
     printOS(stapleResult.standardOutput)
     printOS(stapleResult.standardError)
-    if !stapleResult.standardError.isEmpty {
-        updateOnMain {
-            appState.status = "Notarization staple failed, check Debug console for more info (CMD+D)"
-        }
-    }
 
     // Step 4: Remove zip
     do {
@@ -215,6 +212,14 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
         }
     } catch {
         printOS("Failed to remove zip file at path \(zipPath): \(error)")
+    }
+
+    if !stapleResult.standardError.isEmpty {
+        updateOnMain {
+            appState.status = "Notarization staple failed, check Debug console for more info (CMD+D)"
+            appState.isLoading = false
+        }
+        return
     }
 
     updateOnMain {

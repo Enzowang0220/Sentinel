@@ -34,12 +34,28 @@ struct DropQuarantine: DropDelegate {
 
         for itemProvider in itemProviders {
             itemProvider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
+                if let error = error {
+                    printOS("Failed to load dropped item: \(error.localizedDescription)")
+                    updateOnMain {
+                        appState.status = "Failed to read dropped file: \(error.localizedDescription)"
+                        appState.isLoading = false
+                    }
+                    return
+                }
                 guard let data = item as? Data else {
-                    dump(error)
+                    printOS("Failed to load dropped item: unexpected data type")
+                    updateOnMain {
+                        appState.status = "Failed to read dropped file"
+                        appState.isLoading = false
+                    }
                     return
                 }
                 guard let url = URL(dataRepresentation: data, relativeTo: nil) else {
                     printOS("Error: Not a valid URL.")
+                    updateOnMain {
+                        appState.status = "Dropped item is not a valid file URL"
+                        appState.isLoading = false
+                    }
                     return
                 }
 
@@ -73,12 +89,28 @@ struct DropSign: DropDelegate {
         }
         for itemProvider in itemProviders {
             itemProvider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
+                if let error = error {
+                    printOS("Failed to load dropped item: \(error.localizedDescription)")
+                    updateOnMain {
+                        appState.status = "Failed to read dropped file: \(error.localizedDescription)"
+                        appState.isLoading = false
+                    }
+                    return
+                }
                 guard let data = item as? Data else {
-                    dump(error)
+                    printOS("Failed to load dropped item: unexpected data type")
+                    updateOnMain {
+                        appState.status = "Failed to read dropped file"
+                        appState.isLoading = false
+                    }
                     return
                 }
                 guard let url = URL(dataRepresentation: data, relativeTo: nil) else {
                     printOS("Error: Not a valid URL.")
+                    updateOnMain {
+                        appState.status = "Dropped item is not a valid file URL"
+                        appState.isLoading = false
+                    }
                     return
                 }
 
