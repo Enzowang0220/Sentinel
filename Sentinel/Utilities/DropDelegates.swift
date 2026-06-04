@@ -18,10 +18,6 @@ struct DropQuarantine: DropDelegate {
 
         let itemProviders = info.itemProviders(for: [UTType.fileURL])
 
-//        guard itemProviders.count == 1 else {
-//            return false
-//        }
-
         if itemProviders.count == 1 {
             updateOnMain {
                 appState.multiDrop = false
@@ -33,25 +29,8 @@ struct DropQuarantine: DropDelegate {
         }
 
         for itemProvider in itemProviders {
-            itemProvider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
-                guard let data = item as? Data else {
-                    dump(error)
-                    return
-                }
-                guard let url = URL(dataRepresentation: data, relativeTo: nil) else {
-                    printOS("Error: Not a valid URL.")
-                    return
-                }
-
-                updateOnMain {
-                    appState.status = "Attempting to remove app from quarantine"
-                    appState.isLoading = true
-                }
-                Task
-                {
-                    _ = await CmdRunDrop(cmd: "xattr -rd com.apple.quarantine", path: url.path, type: .quarantine, appState: appState)
-                }
-
+            loadFileURL(from: itemProvider) { url in
+                startQuarantineRemoval(path: url.path, appState: appState)
             }
         }
 
@@ -72,16 +51,7 @@ struct DropSign: DropDelegate {
             return false
         }
         for itemProvider in itemProviders {
-            itemProvider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, error in
-                guard let data = item as? Data else {
-                    dump(error)
-                    return
-                }
-                guard let url = URL(dataRepresentation: data, relativeTo: nil) else {
-                    printOS("Error: Not a valid URL.")
-                    return
-                }
-
+            loadFileURL(from: itemProvider) { url in
                 updateOnMain {
                     appState.status = "Attempting to self-sign the app"
                     appState.isLoading = true
@@ -98,7 +68,6 @@ struct DropSign: DropDelegate {
                         _ = await CmdRunDrop(cmd: signCmd, path: url.path, type: .signAH, appState: appState)
                     }
                 }
-
             }
         }
 
