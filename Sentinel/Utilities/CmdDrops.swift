@@ -17,11 +17,12 @@ func CmdRunDrop(cmd: String, path: String, type: cmdType, sudo: Bool = false, ap
     @AppStorage("sentinel.general.autoLaunch") var autoLaunch = true
     @AppStorage("sentinel.general.notaryProfile") var notaryProfile = ""
 
+    let safePath = shellEscape(path)
     let fullCMD: String
     if type == .signDev {
-        fullCMD = "xattr -cr '\(path)' && \(cmd) '\(path)'"
+        fullCMD = "xattr -cr '\(safePath)' && \(cmd) '\(safePath)'"
     } else {
-        fullCMD = "\(cmd) '\(path)'"
+        fullCMD = "\(cmd) '\(safePath)'"
     }
 
     Task {
@@ -138,12 +139,12 @@ func CmdRunDrop(cmd: String, path: String, type: cmdType, sudo: Bool = false, ap
 
 
 func checkQuarantineRemoved(path: String) async -> Bool {
-    let out = runShCommand("xattr -p com.apple.quarantine '\(path)'")
+    let out = runProcess("/usr/bin/xattr", arguments: ["-p", "com.apple.quarantine", path])
     return out.standardOutput.isEmpty
 }
 
 func checkAppSigned(path: String) async -> Bool {
-    let out = runShCommand("codesign -v '\(path)'")
+    let out = runProcess("/usr/bin/codesign", arguments: ["-v", path])
     return out.standardError.isEmpty
 }
 
@@ -154,7 +155,9 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
     let zipPath = zipDir.appendingPathComponent((path as NSString).lastPathComponent + ".zip").path
 
     // Step 1: Zip the app
-    let zipCmd = "ditto -c -k --keepParent '\(path)' '\(zipPath)'"
+    let safeNotarizePath = shellEscape(path)
+    let safeZipPath = shellEscape(zipPath)
+    let zipCmd = "ditto -c -k --keepParent '\(safeNotarizePath)' '\(safeZipPath)'"
     let zipResult = runShCommand(zipCmd)
     printOS(zipResult.standardOutput)
     printOS(zipResult.standardError)
@@ -165,7 +168,8 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
     }
 
     // Step 2: Submit to notarytool
-    let notaryCmd = "xcrun notarytool submit '\(zipPath)' --keychain-profile \"\(profile)\" --wait"
+    let safeProfile = shellEscapeDouble(profile)
+    let notaryCmd = "xcrun notarytool submit '\(safeZipPath)' --keychain-profile \"\(safeProfile)\" --wait"
     let notaryResult = runShCommand(notaryCmd)
     printOS(notaryResult.standardOutput)
     printOS(notaryResult.standardError)
@@ -198,7 +202,7 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
     }
 
     // Step 3: Staple the ticket
-    let stapleCmd = "xcrun stapler staple '\(path)'"
+    let stapleCmd = "xcrun stapler staple '\(safeNotarizePath)'"
     let stapleResult = runShCommand(stapleCmd)
     printOS(stapleResult.standardOutput)
     printOS(stapleResult.standardError)

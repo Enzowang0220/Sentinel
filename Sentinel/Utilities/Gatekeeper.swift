@@ -90,7 +90,7 @@ func updateGatekeeperUI(appState: AppState) {
 }
 
 func getGatekeeperStatus() async -> Bool {
-    let out = runShCommand("spctl --status")
+    let out = runProcess("/usr/sbin/spctl", arguments: ["--status"])
     let disabled = out.standardError.lowercased().contains("disabled")
     let enabled = out.standardOutput.lowercased().contains("enabled")
     return enabled && !disabled

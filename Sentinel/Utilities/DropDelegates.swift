@@ -88,9 +88,10 @@ struct DropSign: DropDelegate {
                 }
                 Task {
                     let identity = UserDefaults.standard.string(forKey: "sentinel.general.codesignIdentity") ?? "None"
+                    let safeIdentity = shellEscape(identity)
                     let signCmd = identity == "None"
                     ? "codesign -f -s - --deep"
-                    : "codesign -f -s '\(identity)' --deep --options runtime"
+                    : "codesign -f -s '\(safeIdentity)' --deep --options runtime"
 
                     if identity != "None" {
                         _ = await CmdRunDrop(cmd: signCmd, path: url.path, type: .signDev, sudo: true, appState: appState)
