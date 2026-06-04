@@ -127,7 +127,13 @@ class FinderOpen: FIFinderSync {
         // Consider only the first selected item
         let firstSelectedItem = selectedItems[0]
         let path = firstSelectedItem.path
-        NSWorkspace.shared.open(URL(string: "sentinel://com.alienator88.Sentinel?path=\(path)")!)
+
+        guard let encodedPath = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "sentinel://com.alienator88.Sentinel?path=\(encodedPath)") else {
+            NSLog("FinderSync: Failed to construct URL for path: %@", path)
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 
 }
