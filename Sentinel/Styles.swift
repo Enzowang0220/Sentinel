@@ -272,6 +272,27 @@ struct SimpleButtonBrightStyle: ButtonStyle {
 }
 
 
+/// Reusable drop-zone overlay that shows a green checkmark when `isDone`
+/// is true, and otherwise renders the supplied content.
+/// Extracts the shared pattern from `dropOverlayQuarantine` / `dropOverlaySign`.
+struct DropOverlayView<Content: View>: View {
+    let isDone: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ZStack {
+            if isDone {
+                Image(systemName: "checkmark")
+                    .foregroundStyle(.green)
+                    .font(.system(size: 40))
+            } else {
+                content()
+            }
+        }
+    }
+}
+
+
 struct LabeledDivider: View {
     let label: String
     @EnvironmentObject var appState: AppState

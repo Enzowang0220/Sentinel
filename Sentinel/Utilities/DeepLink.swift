@@ -16,13 +16,7 @@ func handleDeepLinkedApps(url: URL, appState: AppState) {
             return
         }
 
-        updateOnMain {
-            appState.status = "Attempting to remove app from quarantine"
-            appState.isLoading = true
-        }
-        Task {
-            _ = await CmdRunDrop(cmd: "xattr -rd com.apple.quarantine", path: url.path, type: .quarantine, appState: appState)
-        }
+        startQuarantineRemoval(path: url.path, appState: appState)
         return
     }
 
@@ -38,14 +32,7 @@ func handleDeepLinkedApps(url: URL, appState: AppState) {
                 return
             }
 
-            updateOnMain {
-                appState.status = "Attempting to remove app from quarantine"
-                appState.isLoading = true
-            }
-            Task
-            {
-                _ = await CmdRunDrop(cmd: "xattr -rd com.apple.quarantine", path: pathURL.path, type: .quarantine, appState: appState)
-            }
+            startQuarantineRemoval(path: pathURL.path, appState: appState)
 
         } else {
             printOS("DLM: No valid query items for 'path' found in the URL.")

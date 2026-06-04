@@ -44,87 +44,60 @@ func CmdRunDrop(cmd: String, path: String, type: cmdType, sudo: Bool = false, ap
 
             switch type {
             case .quarantine:
-                // Check if the quarantine attribute is removed
-                let removed = await checkQuarantineRemoved(path: path)
-                if removed {
-                    updateOnMain {
-                        appState.status = "App has been removed from quarantine"
-                        appState.doneQuarantine = true
-                        updateOnMain(after: 2) {
-                            appState.doneQuarantine = false
+                let succeeded = await checkQuarantineRemoved(path: path)
+                handleCommandResult(
+                    succeeded: succeeded,
+                    sudo: sudo,
+                    output: out,
+                    cmd: cmd,
+                    path: path,
+                    type: type,
+                    appState: appState,
+                    successMessage: "App has been removed from quarantine",
+                    failureMessage: "Failed to remove app from quarantine",
+                    doneKeyPath: \.doneQuarantine,
+                    onSuccess: {
+                        if autoLaunch && !appState.multiDrop {
+                            NSWorkspace.shared.open(URL(fileURLWithPath: path))
                         }
                     }
-                    if autoLaunch && !appState.multiDrop {
-                        NSWorkspace.shared.open(URL(fileURLWithPath: path))
-                    }
-                } else if !sudo { // Retry with sudo
-                    printOS(out.standardError)
-                    updateOnMain {
-                        appState.status = "Retrying with elevated privileges"
-                    }
-                    _ = await CmdRunDrop(cmd: cmd, path: path, type: .quarantine, sudo: true, appState: appState)
-                } else {
-                    printOS(out.standardError)
-                    updateOnMain {
-                        appState.status = "Failed to remove app from quarantine"
-                    }
-                }
+                )
 
             case .signAH:
-                // Check if the app was self-signed successfully
-                let signed = await checkAppSigned(path: path)
-
-                if signed {
-                    updateOnMain {
-                        appState.status = "App has been successfully self-signed"
-                        appState.doneSign = true
-                        updateOnMain(after: 2) {
-                            appState.doneSign = false
-                        }
-                    }
-                } else if !sudo { // Retry with sudo
-                    printOS(out.standardError)
-                    updateOnMain {
-                        appState.status = "Retrying with elevated privileges"
-                    }
-                    _ = await CmdRunDrop(cmd: cmd, path: path, type: .signAH, sudo: true, appState: appState)
-                } else {
-                    printOS(out.standardError)
-                    updateOnMain {
-                        appState.status = "Failed to self-sign the app"
-                    }
-                }
+                let succeeded = await checkAppSigned(path: path)
+                handleCommandResult(
+                    succeeded: succeeded,
+                    sudo: sudo,
+                    output: out,
+                    cmd: cmd,
+                    path: path,
+                    type: type,
+                    appState: appState,
+                    successMessage: "App has been successfully self-signed",
+                    failureMessage: "Failed to self-sign the app",
+                    doneKeyPath: \.doneSign
+                )
 
             case .signDev:
-                // Check if the app was signed with dev identity successfully
-                let signed = await checkAppSigned(path: path)
-
-                if signed {
-                    if !notaryProfile.isEmpty {
-                        updateOnMain {
-                            appState.status = "App is being notarized.."
-                        }
-                        notarizeApp(path: path, profile: notaryProfile, appState: appState)
-                    } else {
-                        updateOnMain {
-                            appState.status = "App has been successfully signed with development identity"
-                            appState.doneSign = true
-                            updateOnMain(after: 2) {
-                                appState.doneSign = false
-                            }
-                        }
-                    }
-                } else if !sudo { // Retry with sudo
-                    printOS(out.standardError)
+                let succeeded = await checkAppSigned(path: path)
+                if succeeded && !notaryProfile.isEmpty {
                     updateOnMain {
-                        appState.status = "Retrying with elevated privileges"
+                        appState.status = "App is being notarized.."
                     }
-                    _ = await CmdRunDrop(cmd: cmd, path: path, type: .signDev, sudo: true, appState: appState)
+                    notarizeApp(path: path, profile: notaryProfile, appState: appState)
                 } else {
-                    printOS(out.standardError)
-                    updateOnMain {
-                        appState.status = "Failed to sign the app with development identity"
-                    }
+                    handleCommandResult(
+                        succeeded: succeeded,
+                        sudo: sudo,
+                        output: out,
+                        cmd: cmd,
+                        path: path,
+                        type: type,
+                        appState: appState,
+                        successMessage: "App has been successfully signed with development identity",
+                        failureMessage: "Failed to sign the app with development identity",
+                        doneKeyPath: \.doneSign
+                    )
                 }
             }
 
@@ -134,6 +107,44 @@ func CmdRunDrop(cmd: String, path: String, type: cmdType, sudo: Bool = false, ap
         }
     }
 
+}
+
+
+/// Shared handler for the success / retry-with-sudo / failure pattern
+/// used by every `cmdType` branch inside `CmdRunDrop`.
+private func handleCommandResult(
+    succeeded: Bool,
+    sudo: Bool,
+    output: TerminalOutput,
+    cmd: String,
+    path: String,
+    type: cmdType,
+    appState: AppState,
+    successMessage: String,
+    failureMessage: String,
+    doneKeyPath: ReferenceWritableKeyPath<AppState, Bool>,
+    onSuccess: (() -> Void)? = nil
+) {
+    if succeeded {
+        updateOnMain {
+            appState.status = successMessage
+            flashDoneState(doneKeyPath, on: appState)
+        }
+        onSuccess?()
+    } else if !sudo {
+        printOS(output.standardError)
+        updateOnMain {
+            appState.status = "Retrying with elevated privileges"
+        }
+        Task {
+            _ = await CmdRunDrop(cmd: cmd, path: path, type: type, sudo: true, appState: appState)
+        }
+    } else {
+        printOS(output.standardError)
+        updateOnMain {
+            appState.status = failureMessage
+        }
+    }
 }
 
 
@@ -173,13 +184,7 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
         updateOnMain {
             appState.status = "Notarization failed, check Debug console for more info (CMD+D)"
         }
-        do {
-            if FileManager.default.fileExists(atPath: zipPath) {
-                try FileManager.default.removeItem(atPath: zipPath)
-            }
-        } catch {
-            printOS("Failed to remove zip file at path \(zipPath): \(error)")
-        }
+        removeFileIfExists(atPath: zipPath)
         return
     }
     if notaryResult.standardOutput.contains("status: Invalid") {
@@ -187,13 +192,7 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
             printOS("Make sure you did not sign using an Apple Development certificate as those are only for local testing and cannot notarize an application.")
             appState.status = "Notarization failed, check Debug console for more info (CMD+D)"
         }
-        do {
-            if FileManager.default.fileExists(atPath: zipPath) {
-                try FileManager.default.removeItem(atPath: zipPath)
-            }
-        } catch {
-            printOS("Failed to remove zip file at path \(zipPath): \(error)")
-        }
+        removeFileIfExists(atPath: zipPath)
         return
     }
 
@@ -209,13 +208,7 @@ func notarizeApp(path: String, profile: String, appState: AppState) {
     }
 
     // Step 4: Remove zip
-    do {
-        if FileManager.default.fileExists(atPath: zipPath) {
-            try FileManager.default.removeItem(atPath: zipPath)
-        }
-    } catch {
-        printOS("Failed to remove zip file at path \(zipPath): \(error)")
-    }
+    removeFileIfExists(atPath: zipPath)
 
     updateOnMain {
         appState.status = "App has been signed and notarized successfully"

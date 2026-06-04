@@ -146,72 +146,59 @@ struct Dashboard: View {
 
 
     @ViewBuilder private var dropOverlayQuarantine: some View {
-        ZStack() {
-            if appState.doneQuarantine {
-                Image(systemName: "checkmark")
-                    .foregroundStyle(.green)
-                    .font(.system(size: 40))
-            } else {
-                VStack(spacing: 0) {
-                    HStack(spacing: 0) {
-                        InfoButton(text: "If you download an unsigned app outside of the app store, it will be quarantined by macOS when trying to launch it and will prevent you from opening it. Dropping an app here will remove it from quarantine manually and let you launch it. \n\nDetails:\n- Removes quarantine flag\n- Skips transparency, consent and control checks\n- Quick workaround to bypass macOS protections without touching the code signature\n-In short, this skips Gatekeeper completely for the dropped app").opacity(0.5)
-                        Spacer()
-                    }
+        DropOverlayView(isDone: appState.doneQuarantine) {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    InfoButton(text: "If you download an unsigned app outside of the app store, it will be quarantined by macOS when trying to launch it and will prevent you from opening it. Dropping an app here will remove it from quarantine manually and let you launch it. \n\nDetails:\n- Removes quarantine flag\n- Skips transparency, consent and control checks\n- Quick workaround to bypass macOS protections without touching the code signature\n-In short, this skips Gatekeeper completely for the dropped app").opacity(0.5)
                     Spacer()
                 }
-                .padding(.top, 6)
-                .padding(.leading, 2)
-                Text("Allow unsigned app to launch")
-                    .foregroundColor(.primary)
-                    .font(.callout)
-                    .padding(.horizontal)
-                    .multilineTextAlignment(.center)
+                Spacer()
             }
+            .padding(.top, 6)
+            .padding(.leading, 2)
+            Text("Allow unsigned app to launch")
+                .foregroundColor(.primary)
+                .font(.callout)
+                .padding(.horizontal)
+                .multilineTextAlignment(.center)
         }
     }
 
     @ViewBuilder private var dropOverlaySign: some View {
-        ZStack() {
-            if appState.doneSign {
-                Image(systemName: "checkmark")
-                    .foregroundStyle(.green)
-                    .font(.system(size: 40))
-            } else {
-                VStack(spacing: 0) {
-                    HStack(spacing: 0) {
-                        Spacer()
-                        InfoButton(text: "This signs the app with a self-signed certificate or a developer identity which can be set in Settings. You can also add the name of a notarization profile and it will sign/notarize the app with your own Apple Developer certificate. This is useful to make macOS recognize it as 'signed' or avoiding 'unnotarized' warnings. \n\nDetails:\n- Adds an ad-hoc signature or identity, marking the app internally as 'valid'\n- Might be needed for certain sandboxed or permission-sensitive tasks\n- Makes the app appear 'signed' to macOS, but still not trusted/notarized unless you also use your notarization profile\n- In short, this makes Gatekeeper see the app as signed").opacity(0.5)
-                    }
-                    Spacer()
-                }
-                .padding(.top, 6)
-                .padding(.trailing, 2)
+        DropOverlayView(isDone: appState.doneSign) {
+            VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    Text(selectedIdentity == "None" ? "Sign app with: None" : "Sign app with: \(selectedIdentity)")
-                        .foregroundColor(.primary)
-                        .font(.callout)
-                        .padding(.horizontal)
-                        .multilineTextAlignment(.center)
-                        .help(selectedIdentity)
-                    Menu {
-                        Text("Select a new signing identity")
-                            .foregroundStyle(.secondary)
-                            .disabled(true)
-                        ForEach(AppState.shared.availableIdentities, id: \.self) { identity in
-                            Button {
-                                selectedIdentity = identity
-                            } label: {
-                                Text(identity)
-                            }
-                        }
-                    } label: {
-
-                    }
-                    .menuStyle(.borderlessButton)
-                    .frame(width: 10, height: 10)
+                    Spacer()
+                    InfoButton(text: "This signs the app with a self-signed certificate or a developer identity which can be set in Settings. You can also add the name of a notarization profile and it will sign/notarize the app with your own Apple Developer certificate. This is useful to make macOS recognize it as 'signed' or avoiding 'unnotarized' warnings. \n\nDetails:\n- Adds an ad-hoc signature or identity, marking the app internally as 'valid'\n- Might be needed for certain sandboxed or permission-sensitive tasks\n- Makes the app appear 'signed' to macOS, but still not trusted/notarized unless you also use your notarization profile\n- In short, this makes Gatekeeper see the app as signed").opacity(0.5)
                 }
+                Spacer()
             }
+            .padding(.top, 6)
+            .padding(.trailing, 2)
+            HStack(spacing: 0) {
+                Text(selectedIdentity == "None" ? "Sign app with: None" : "Sign app with: \(selectedIdentity)")
+                    .foregroundColor(.primary)
+                    .font(.callout)
+                    .padding(.horizontal)
+                    .multilineTextAlignment(.center)
+                    .help(selectedIdentity)
+                Menu {
+                    Text("Select a new signing identity")
+                        .foregroundStyle(.secondary)
+                        .disabled(true)
+                    ForEach(AppState.shared.availableIdentities, id: \.self) { identity in
+                        Button {
+                            selectedIdentity = identity
+                        } label: {
+                            Text(identity)
+                        }
+                    }
+                } label: {
 
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 10, height: 10)
+            }
         }
     }
 }
